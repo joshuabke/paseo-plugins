@@ -11,7 +11,7 @@ import type { AgentToolContext, PluginServerContext, PluginSessionOpenRequest } 
 import type { z } from "zod";
 import { PROGRESS_TOOL_NAMES } from "../shared/tools.ts";
 import { readProgress } from "./progress-file.ts";
-import { ANSWER_NOTE, attachProgressTools, progressTools, toolsState } from "./tool.ts";
+import { ANSWER_NOTE, attachProgressTools, progressTools, toolsState, WITHDRAW_NOTE } from "./tool.ts";
 
 process.env.GIT_CONFIG_GLOBAL = "/dev/null";
 process.env.GIT_CONFIG_NOSYSTEM = "1";
@@ -140,6 +140,47 @@ test("each Progress tool records what its command would, under the calling agent
   assert.equal((await w.dashboard()).run?.finished?.outcome, "Shipped");
 });
 
+test("the tools change and withdraw what is no longer right", async (t) => {
+  const w = await worktree(t);
+  await w.call("progress_start", { title: "Export" });
+  await w.call("progress_ticket_add", { title: "Ticket 01: Button", estimateMinutes: 30 });
+  await w.call("progress_ticket_add", { title: "Ticket 02: Dropped", estimateMinutes: 30 });
+  const options = [
+    { letter: "A", label: "Blue", consequence: "Matches" },
+    { letter: "B", label: "Green", consequence: "Stands out" },
+  ];
+  await w.call("progress_question_ask", { title: "Color", question: "Which color?", options, recommend: "A" });
+  await w.call("progress_question_ask", { title: "Shade", question: "Which shade?", options, recommend: "A" });
+  await w.call("progress_deliverable_add", { title: "Mockup", target: "https://example.com/mockup" });
+  await w.call("progress_activity_add", { text: "Started" });
+
+  assert.match(
+    (await w.call("progress_question_update", { id: "q1", recommend: "B", background: "Green tested better" })).text!,
+    /^Q1 now recommends B \(was A\)\./,
+  );
+  assert.equal((await w.call("progress_question_remove", { id: "q2" })).text, "Removed Q2 (Shade)");
+  assert.equal((await w.call("progress_ticket_remove", { id: "t02" })).text, "Removed T02: Ticket 02: Dropped");
+  assert.equal((await w.call("progress_deliverable_remove", { id: "d1" })).text, "Removed D1: Mockup");
+  assert.equal((await w.call("progress_activity_remove", { id: "a1" })).text, "Removed A1: Started");
+
+  const dashboard = await w.dashboard();
+  assert.deepEqual(
+    dashboard.questions.open.map(({ id, recommended, background }) => ({ id, recommended, background })),
+    [{ id: "Q1", recommended: "B", background: "Green tested better" }],
+  );
+  assert.deepEqual(
+    dashboard.tickets.map((ticket) => ticket.id),
+    ["T01"],
+  );
+  assert.deepEqual([dashboard.deliverables, dashboard.activity], [[], []]);
+  assert.equal((await w.call("progress_question_remove", { id: "Q2" })).isError, true, "a withdrawn question stays gone");
+});
+
+test("asking a question tells the agent how to withdraw it once it's moot", () => {
+  const ask = progressTools.find((tool) => tool.name === "progress_question_ask")!;
+  assert.ok(ask.description.endsWith(WITHDRAW_NOTE));
+});
+
 test("a bad input comes back as an error with the command's message, and records nothing", async (t) => {
   const w = await worktree(t);
   await w.call("progress_start", { title: "Export" });
@@ -226,10 +267,15 @@ test("every agent gets the Progress tools, after the ones already in the request
       "progress_start",
       "progress_ticket_add",
       "progress_ticket_update",
+      "progress_ticket_remove",
       "progress_question_ask",
       "progress_question_answer",
+      "progress_question_update",
+      "progress_question_remove",
       "progress_deliverable_add",
+      "progress_deliverable_remove",
       "progress_activity_add",
+      "progress_activity_remove",
       "progress_ticker",
       "progress_finish",
       "paseo_progress",

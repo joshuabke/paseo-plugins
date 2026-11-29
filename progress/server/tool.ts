@@ -57,9 +57,12 @@ function commandTool<Input extends z.ZodType>(title: string, command: string, in
 export const ANSWER_NOTE =
   "When the user replies, record it with progress_question_answer: id is this question's reference, choice is the option letter or their own short answer, and words is what they said.";
 
-function withNote(tool: Tool, note: string): Tool {
+// A described note also goes in the description, which the agent reads
+// before it calls the tool.
+function withNote(tool: Tool, note: string, described?: string): Tool {
   return {
     ...tool,
+    description: described ? `${tool.description} ${described}` : tool.description,
     async execute(input, context) {
       const result = await tool.execute(input, context);
       return result.isError ? result : { ...result, text: `${result.text}\n${note}` };
@@ -67,7 +70,15 @@ function withNote(tool: Tool, note: string): Tool {
   };
 }
 
+// Agents left questions open after a later question or a decision settled
+// them, because nothing they had loaded said a question can be withdrawn.
+export const WITHDRAW_NOTE =
+  "When a later question or a decision makes an open question moot, withdraw it with progress_question_remove instead of leaving it open.";
+
 const ticketId = (what: string) => z.string().describe(`${what}, like T03`);
+const questionId = z.string().describe("The question, like Q2");
+const removeTool = (title: string, command: string, id: z.ZodString) =>
+  commandTool(title, command, z.object({ id }), (input) => commandArgs(command, [input.id]));
 const estimate = z.number().int().describe("Whole minutes, like 90");
 const ticketSource = z.string().describe("Spec file path or http(s) link where the ticket is written up");
 
@@ -132,6 +143,7 @@ const tools: Record<ProgressToolName, Tool> = {
     ({ id, status, stage, title, estimateMinutes, note, waitsFor, source, progress, eta, detail }) =>
       commandArgs("ticket update", [id], { status, stage, title, estimate: estimateMinutes, note, "waits-for": waitsFor, source, progress, eta, detail }),
   ),
+  progress_ticket_remove: removeTool("Remove ticket", "ticket remove", ticketId("The ticket")),
   progress_question_ask: withNote(
     commandTool(
       "Ask question",
@@ -170,17 +182,37 @@ const tools: Record<ProgressToolName, Tool> = {
         }),
     ),
     ANSWER_NOTE,
+    WITHDRAW_NOTE,
   ),
   progress_question_answer: commandTool(
     "Record answer",
     "question answer",
     z.object({
-      id: z.string().describe("The question, like Q2"),
+      id: questionId,
       choice: z.string().describe("An option letter, or the user's own short answer"),
       words: z.string().optional().describe("What the user said"),
     }),
     ({ id, choice, words }) => commandArgs("question answer", [id, choice], { words }),
   ),
+  progress_question_update: commandTool(
+    "Update question",
+    "question update",
+    z.object({
+      id: questionId,
+      recommend: z.string().optional().describe("The option letter you now pick, while the question is open"),
+      background: z.string().optional(),
+      question: z.string().optional().describe("New wording"),
+      files: z.array(z.object({ target: z.string().describe("A file path or http(s) link"), label: z.string().optional() })).optional(),
+    }),
+    ({ id, recommend, background, question, files }) =>
+      commandArgs("question update", [id], {
+        recommend,
+        background,
+        question,
+        file: files?.map(({ target, label }) => (label ? `${target}=${label}` : target)),
+      }),
+  ),
+  progress_question_remove: removeTool("Withdraw question", "question remove", questionId),
   progress_deliverable_add: commandTool(
     "Add deliverable",
     "deliverable add",
@@ -192,12 +224,14 @@ const tools: Record<ProgressToolName, Tool> = {
     }),
     ({ title, target, ticket, kind }) => commandArgs("deliverable add", [title, target], { ticket, kind }),
   ),
+  progress_deliverable_remove: removeTool("Remove deliverable", "deliverable remove", z.string().describe("The deliverable, like D2")),
   progress_activity_add: commandTool(
     "Log activity",
     "activity add",
     z.object({ text: z.string(), ticket: ticketId("The ticket it's about").optional() }),
     ({ text, ticket }) => commandArgs("activity add", [text], { ticket }),
   ),
+  progress_activity_remove: removeTool("Remove activity", "activity remove", z.string().describe("The activity note, like A4")),
   progress_ticker: commandTool("Set ticker", "ticker set", z.object({ text: z.string() }), ({ text }) => commandArgs("ticker set", [text])),
   progress_finish: commandTool("Finish run", "finish", z.object({ outcome: z.string().describe("One line") }), ({ outcome }) =>
     commandArgs("finish", [outcome]),

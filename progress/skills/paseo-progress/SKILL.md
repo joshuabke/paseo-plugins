@@ -7,10 +7,10 @@ description: Keep the Paseo Progress dashboard live with the Progress tools or t
 
 The user watches a live dashboard in Paseo for this worktree. Keep it live: record each change the moment it happens, so the dashboard is a side effect of the work. Write every line for a product manager, in plain words.
 
-Use the Progress tools when you have them. Paseo hands them to agents when the user turns on Paseo tools. Claude Code hides their inputs until you load them, and a compacted conversation loses what you loaded. So before your first update, and again after each compaction, load them all in one `ToolSearch` call with `max_results` 11 and this query:
+Use the Progress tools when you have them. Paseo hands them to agents when the user turns on Paseo tools. Claude Code hides their inputs until you load them, and a compacted conversation loses what you loaded. So before your first update, and again after each compaction, load them all in one `ToolSearch` call with `max_results` 16 and this query:
 
 ```text
-select:mcp__paseo__progress_show,mcp__paseo__progress_start,mcp__paseo__progress_ticket_add,mcp__paseo__progress_ticket_update,mcp__paseo__progress_question_ask,mcp__paseo__progress_question_answer,mcp__paseo__progress_deliverable_add,mcp__paseo__progress_activity_add,mcp__paseo__progress_ticker,mcp__paseo__progress_finish,mcp__paseo__paseo_progress
+select:mcp__paseo__progress_show,mcp__paseo__progress_start,mcp__paseo__progress_ticket_add,mcp__paseo__progress_ticket_update,mcp__paseo__progress_ticket_remove,mcp__paseo__progress_question_ask,mcp__paseo__progress_question_answer,mcp__paseo__progress_question_update,mcp__paseo__progress_question_remove,mcp__paseo__progress_deliverable_add,mcp__paseo__progress_deliverable_remove,mcp__paseo__progress_activity_add,mcp__paseo__progress_activity_remove,mcp__paseo__progress_ticker,mcp__paseo__progress_finish,mcp__paseo__paseo_progress
 ```
 
 Without the tools, run the `paseo-progress` command from inside the worktree. When a tool call says the tool isn't found, use the command for the rest of that reply.
@@ -64,6 +64,7 @@ The user picks the question mode in Paseo's Settings, and `question ask` prints 
 
 - When the question is about how something looks, attach the screenshot or link with `--file`.
 - When the user asks about a question, answer in chat and add the explanation with `question update Q7 --background`. If explaining it changes your mind, also pass `--recommend` with the new option, say in `--background` what changed, and do what it prints.
+- When a later question or a decision makes an open question moot, withdraw it with `question remove Q7`. Don't leave it open: the user would still answer it, and `finish` waits for it.
 
 ## 4. Finish
 
