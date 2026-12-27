@@ -271,4 +271,8 @@ export const messages: ProgressMessages = {
   minutes: (minutes: number) => `${minutes} 分鐘`,
   hours: (hours: number) => `${hours} 小時`,
   hoursMinutes: (hours: number, minutes: number) => `${hours} 小時 ${minutes} 分鐘`,
+  overviewTitle: "Progress",
+  overviewAll: "全部",
+  overviewEmpty: "目前所有工作區都沒有需要你處理的事項。",
+  overviewOpenWorkspace: "開啟 Progress",
 };

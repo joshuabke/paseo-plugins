@@ -16,7 +16,10 @@ export function useSendAnswer({ workspaceId, root }: { workspaceId: string; root
   const requestSend = useRpc(sendAnswer);
   const queryClient = useQueryClient();
   const target = (question: Question) => ({ workspaceId, workspaceDirectory: root, questionId: question.id, askedAt: question.askedAt });
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["progress", "dashboard"] });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["progress", "dashboard"] });
+    void queryClient.invalidateQueries({ queryKey: ["progress", "overview"] });
+  };
   return {
     // Whether the answer went out or waits for the agent's turn to end.
     async send(question: Question, answer: Answer): Promise<boolean> {

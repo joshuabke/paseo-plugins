@@ -115,6 +115,7 @@ export function clientHarness(pluginDirectory, modules = {}, globals = {}) {
   const attachmentSources = [];
   const settingsScreens = [];
   const screens = [];
+  const sidebarItems = [];
   const openedScreens = [];
   const responses = { "time-since.last-reply.list": { lastReplyAt: {} } };
   let nextTimer = 0;
@@ -259,6 +260,13 @@ export function clientHarness(pluginDirectory, modules = {}, globals = {}) {
         entry.removed = true;
       };
     },
+    addSidebarHeaderItem(item) {
+      const entry = { ...item, removed: false };
+      sidebarItems.push(entry);
+      return () => {
+        entry.removed = true;
+      };
+    },
     openScreen(input) {
       openedScreens.push(input);
     },
@@ -297,6 +305,7 @@ export function clientHarness(pluginDirectory, modules = {}, globals = {}) {
     attachmentSources,
     settingsScreens,
     screens,
+    sidebarItems,
     openedScreens,
     timers,
     responses,

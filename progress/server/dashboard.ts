@@ -1,7 +1,7 @@
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import { createHash } from "node:crypto";
 import { hasTicketsAndAllSettled, type Dashboard, workingAgentIds } from "../shared/dashboard.ts";
-import type { AttentionResult, DashboardResult, RunState } from "../shared/rpc.ts";
+import type { AttentionResult, DashboardResult, OverviewResult, RunState, WorkspaceOverview } from "../shared/rpc.ts";
 import { type GivenAnswers, withAnswers } from "./answers.ts";
 import { readProgress } from "./progress-file.ts";
 import { findRoot, panelDashboardAt } from "./paths.ts";
@@ -46,6 +46,64 @@ export async function handleGetAttention(input: { workspaceId: string; workspace
     run: runState(dashboard),
     agents: workingAgentIds(dashboard.tickets),
   };
+}
+
+type WorkspaceTarget = { workspaceId: string; workspaceDirectory: string };
+
+async function listActiveWorkspaces(paseo: PluginHandlerContext["paseo"]): Promise<WorkspaceTarget[]> {
+  const targets: WorkspaceTarget[] = [];
+  let cursor: string | undefined;
+  while (true) {
+    const page = await paseo.workspaces.list({ page: { limit: 100, ...(cursor ? { cursor } : {}) } });
+    for (const workspace of page.entries) {
+      if ((workspace as { background?: boolean }).background) continue;
+      const directory = workspace.workspaceDirectory ?? workspace.projectRootPath;
+      if (!directory) continue;
+      targets.push({ workspaceId: workspace.id, workspaceDirectory: directory });
+    }
+    if (!page.pageInfo.hasMore || !page.pageInfo.nextCursor) break;
+    cursor = page.pageInfo.nextCursor;
+  }
+  return targets;
+}
+
+// One batched read across every active workspace on the host (or the caller's
+// list), returning only those with open questions or stuck items.
+export async function handleGetOverview(
+  input: { workspaces?: WorkspaceTarget[]; since?: string },
+  context: PluginHandlerContext,
+  answers?: GivenAnswers,
+): Promise<OverviewResult | { unchanged: true; version: string }> {
+  const targets = input.workspaces ?? (await listActiveWorkspaces(context.paseo));
+  const seen = new Set<string>();
+  const workspaces: WorkspaceOverview[] = [];
+  let totalQuestions = 0;
+  let totalStuck = 0;
+  for (const target of targets) {
+    if (seen.has(target.workspaceId)) continue;
+    seen.add(target.workspaceId);
+    const at = panelDashboardAt(target);
+    const { configured, dashboard } = await readProgress(at);
+    if (!configured) continue;
+    const answered = withAnswers(dashboard, at, answers);
+    const questions = answered.dashboard.questions.open;
+    const stuck = answered.dashboard.stuck;
+    if (!questions.length && !stuck.length) continue;
+    totalQuestions += questions.length;
+    totalStuck += stuck.length;
+    workspaces.push({
+      workspaceId: target.workspaceId,
+      workspaceDirectory: target.workspaceDirectory,
+      root: at.root,
+      runTitle: answered.dashboard.run?.title ?? null,
+      finished: Boolean(answered.dashboard.run?.finished),
+      questions,
+      stuck,
+      updatedAt: answered.dashboard.updatedAt,
+    });
+  }
+  const version = createHash("sha1").update(JSON.stringify(workspaces)).digest("base64url");
+  return input.since === version ? { unchanged: true, version } : { workspaces, totalQuestions, totalStuck, version };
 }
 
 function runState(dashboard: Dashboard): RunState {

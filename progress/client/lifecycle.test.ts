@@ -17,16 +17,28 @@ test("registers the Progress panel and a Command Center item that opens it as a 
   assert.deepEqual(plain(h.panels.map(({ id, title, locations }) => ({ id, title, locations }))), [
     { id: "progress", title: "Progress", locations: ["explorer"] },
   ]);
-  const [item] = h.commandItems;
+  const [item, overviewItem] = h.commandItems;
   assert.equal(item.title, "Open Progress");
   item.onSelect({ openPanel: (id: string, options?: object) => h.client.openPanel(id, { workspaceId: "w", ...options }) });
   assert.deepEqual(plain(h.openedPanels), [{ id: "progress", workspaceId: "w", location: "explorer" }], "Command Center opens the panel in Explorer");
+  assert.equal(overviewItem.title, "Open Progress Overview");
+  overviewItem.onSelect({ openScreen: (input: object) => h.client.openScreen(input) });
+  assert.deepEqual(plain(h.openedScreens), [{ screenId: "overview" }], "Global Command Center item opens the overview screen");
   assert.deepEqual(
     plain(h.settingsScreens.map(({ id, title }) => ({ id, title }))),
     [{ id: "settings", title: "Settings" }],
     "the plugin has a Settings page in Paseo's Settings",
   );
-  assert.equal(h.screens.length, 0, "an HTML deliverable opens in Paseo's own preview, not a screen of Progress's");
+  assert.deepEqual(
+    plain(h.screens.map(({ id, title }) => ({ id, title }))),
+    [{ id: "overview", title: "Progress" }],
+    "the plugin registers the cross-workspace Progress overview screen",
+  );
+  assert.deepEqual(
+    plain(h.sidebarItems.map(({ id, title }) => ({ id, title }))),
+    [{ id: "progress-overview", title: "Progress" }],
+    "the plugin registers the Progress overview sidebar item",
+  );
   assert.deepEqual(
     plain(h.filePanels.map(({ id, files }) => ({ id, files }))),
     [{ id: "pdf", files: { extensions: ["pdf"] } }],
@@ -38,6 +50,8 @@ test("registers the Progress panel and a Command Center item that opens it as a 
     h.panels.every((panel) => panel.removed) &&
       h.commandItems.every((entry) => entry.removed) &&
       h.settingsScreens.every((entry) => entry.removed) &&
+      h.screens.every((entry) => entry.removed) &&
+      h.sidebarItems.every((entry) => entry.removed) &&
       h.filePanels.every((entry) => entry.removed),
   );
 });

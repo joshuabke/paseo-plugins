@@ -273,4 +273,8 @@ export const messages: ProgressMessages = {
   minutes: (minutes: number) => `${minutes}분`,
   hours: (hours: number) => `${hours}시간`,
   hoursMinutes: (hours: number, minutes: number) => `${hours}시간 ${minutes}분`,
+  overviewTitle: "Progress",
+  overviewAll: "전체",
+  overviewEmpty: "지금 확인이 필요한 작업 공간이 없습니다.",
+  overviewOpenWorkspace: "Progress 열기",
 };

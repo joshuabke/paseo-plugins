@@ -277,4 +277,8 @@ export const messages: ProgressMessages = {
   minutes: (minutes: number) => `${minutes} min`,
   hours: (hours: number) => `${hours} h`,
   hoursMinutes: (hours: number, minutes: number) => `${hours} h ${minutes} min`,
+  overviewTitle: "Progress",
+  overviewAll: "Todo",
+  overviewEmpty: "Nada requiere tu atención en ningún espacio de trabajo ahora mismo.",
+  overviewOpenWorkspace: "Abrir Progress",
 };

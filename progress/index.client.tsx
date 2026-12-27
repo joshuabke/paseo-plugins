@@ -1,6 +1,9 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Platform } from "react-native";
 import { ProgressPanel } from "./client/panel";
+import { OverviewScreen } from "./client/overview-screen";
+import { OverviewSidebarItem } from "./client/overview-sidebar";
+import { OVERVIEW_SCREEN_ID } from "./client/overview-query";
 import { contributePills, progressPanel } from "./client/pills";
 import { QuestionSettings } from "./client/settings";
 import { ProgressLanguageProvider } from "./client/language";
@@ -34,6 +37,38 @@ export default function contribute(client: PluginClientContext) {
     onSelect({ openPanel }) {
       openPanel(panel.id, { location: panel.location });
     },
+  });
+  const stopOverviewCommand = client.addCommandCenterItem({
+    id: "open-progress-overview",
+    title: "Open Progress Overview",
+    icon: "ListChecks",
+    keywords: ["dashboard", "questions", "stuck", "overview", "all"],
+    context: "global",
+    onSelect({ openScreen }) {
+      openScreen({ screenId: OVERVIEW_SCREEN_ID });
+    },
+  });
+  const stopOverviewScreen = client.addScreen({
+    id: OVERVIEW_SCREEN_ID,
+    title: "Progress",
+    Component: (props) => (
+      <ProgressLanguageProvider>
+        <OverviewScreen
+          {...props}
+          openPanel={(workspaceId) => client.openPanel(panel.id, { workspaceId, location: panel.location })}
+          openSettings={() => client.openSettings(SETTINGS_ID)}
+        />
+      </ProgressLanguageProvider>
+    ),
+  });
+  const stopSidebarItem = client.addSidebarHeaderItem({
+    id: "progress-overview",
+    title: "Progress",
+    Component: (props) => (
+      <ProgressLanguageProvider>
+        <OverviewSidebarItem {...props} />
+      </ProgressLanguageProvider>
+    ),
   });
 
   const stopPdf = showsPdfs(Platform.OS)
@@ -76,6 +111,9 @@ export default function contribute(client: PluginClientContext) {
     void stopRenderer();
     void stopPdf();
     void stopSettings();
+    void stopSidebarItem();
+    void stopOverviewScreen();
+    void stopOverviewCommand();
     void stopPanel();
     void stopCommand();
     stopPills();

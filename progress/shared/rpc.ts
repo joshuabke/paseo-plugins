@@ -1,7 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { answerSchema, type SendResult } from "./answers.ts";
-import type { Dashboard } from "./dashboard.ts";
+import type { Dashboard, Question, StuckItem } from "./dashboard.ts";
 import type { WhatsNew } from "./whats-new.ts";
 
 // `root`: the worktree root the file was read from, which stored paths are
@@ -43,6 +43,43 @@ export const getAttention = defineRpc({
     workspaceDirectory: z.string().min(1),
   }),
   output: z.custom<AttentionResult>(),
+});
+
+export interface WorkspaceOverview {
+  workspaceId: string;
+  workspaceDirectory: string;
+  // The worktree root stored attachment paths are relative to.
+  root: string;
+  runTitle: string | null;
+  finished: boolean;
+  questions: Question[];
+  stuck: StuckItem[];
+  updatedAt: string | null;
+}
+
+export interface OverviewResult {
+  workspaces: WorkspaceOverview[];
+  totalQuestions: number;
+  totalStuck: number;
+  version: string;
+}
+
+// Batched read across workspaces: only those with open questions or stuck items
+// come back, with a version hash so unchanged polls send almost nothing.
+export const getOverview = defineRpc({
+  name: "progress.overview",
+  input: z.object({
+    workspaces: z
+      .array(
+        z.object({
+          workspaceId: z.string().min(1),
+          workspaceDirectory: z.string().min(1),
+        }),
+      )
+      .optional(),
+    since: z.string().optional(),
+  }),
+  output: z.custom<OverviewResult | { unchanged: true; version: string }>(),
 });
 
 const answerTarget = z.object({

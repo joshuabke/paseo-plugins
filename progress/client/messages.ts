@@ -241,4 +241,8 @@ export interface ProgressMessages {
   minutes: (minutes: number) => string;
   hours: (hours: number) => string;
   hoursMinutes: (hours: number, minutes: number) => string;
+  overviewTitle: string;
+  overviewAll: string;
+  overviewEmpty: string;
+  overviewOpenWorkspace: string;
 }
